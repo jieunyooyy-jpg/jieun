@@ -18,8 +18,10 @@ import { CATEGORIES, type CategoryId, type Item } from './types';
 type Tab = 'calendar' | 'todo';
 interface EditState { item: Item; isNew: boolean; occurrence: string | null }
 
-export default function App() {
-  const { items, upsert, remove } = useItems();
+interface Props { userId: string | null; email?: string; onSignOut?: () => void }
+
+export default function App({ userId, email, onSignOut }: Props) {
+  const { items, upsert, remove, status } = useItems(userId);
   const [tab, setTab] = useState<Tab>('calendar');
   const [mode, setMode] = useState<CalMode>('month');
   const [cursor, setCursor] = useState(() => new Date());
@@ -83,6 +85,20 @@ export default function App() {
     </div>
   );
 
+  const account = (
+    <div className="account">
+      {email ? (
+        <>
+          <span className="account-email" title={email}>{email}</span>
+          <span className="sync-state">{status === 'loading' ? '불러오는 중…' : status === 'error' ? '저장 안 됨' : '저장됨'}</span>
+          {onSignOut && <button className="ghost-btn" onClick={onSignOut}>로그아웃</button>}
+        </>
+      ) : (
+        <span className="sync-state">이 기기에만 저장 중</span>
+      )}
+    </div>
+  );
+
   return (
     <div className={`app tab-${tab}`}>
       <aside className="sidebar">
@@ -90,9 +106,13 @@ export default function App() {
         <button className="primary-btn wide" onClick={openNew}><Plus size={18} /> 새로 만들기</button>
         <h2 className="side-label">카테고리</h2>
         {filters}
+        {account}
       </aside>
 
-      <div className="mobile-filters">{filters}</div>
+      <div className="mobile-filters">{filters}{onSignOut && <button className="ghost-btn" onClick={onSignOut}>로그아웃</button>}</div>
+      {status === 'error' && (
+        <p className="sync-error" role="alert">저장하지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>
+      )}
 
       <main className="main">
         <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
