@@ -22,7 +22,7 @@
 
 1. [supabase.com](https://supabase.com)에서 무료 프로젝트를 만든다. 지역은 Northeast Asia (Seoul) 추천.
 2. 왼쪽 **SQL Editor**에서 [`supabase/schema.sql`](supabase/schema.sql) 내용을 붙여넣고 **Run**.
-3. **Project Settings > API**에서 `Project URL`과 `anon public` 키를 복사해 `.env.local`에 넣는다 (`.env.example` 참고).
+3. **Project Settings > API**에서 `Project URL`과 `Publishable key`(예전 화면에서는 `anon public` 키)를 복사해 `.env.local`에 넣는다 (`.env.example` 참고).
    - 이 두 값은 브라우저에 공개되어도 괜찮은 값이에요. `service_role` 키는 절대 넣지 마세요.
 4. **Authentication > URL Configuration**의 Site URL에 앱 주소를 넣는다 (개발 중에는 `http://localhost:5173`).
 5. (선택) 구글 로그인: **Authentication > Providers > Google**을 켜고, Google Cloud에서 만든 OAuth 클라이언트 ID/비밀을 넣는다.
