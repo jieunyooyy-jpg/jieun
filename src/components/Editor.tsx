@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { CATEGORIES, REPEAT_LABELS, type CategoryId, type EventItem, type Item, type Repeat, type TodoItem } from '../types';
+import { useCats } from '../categories';
+import { REPEAT_LABELS, type EventItem, type Item, type Repeat, type TodoItem } from '../types';
 import { Close } from './Icons';
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 
 export function Editor({ initial, isNew, occurrence, onSave, onDelete, onClose }: Props) {
   const [item, setItem] = useState<Item>(initial);
+  const cats = useCats();
   const titleRef = useRef<HTMLInputElement>(null);
   useEffect(() => { titleRef.current?.focus(); }, []);
   useEffect(() => {
@@ -86,10 +88,10 @@ export function Editor({ initial, isNew, occurrence, onSave, onDelete, onClose }
 
           <fieldset className="field cats">
             <legend>카테고리</legend>
-            {(Object.keys(CATEGORIES) as CategoryId[]).map((c) => (
-              <button type="button" key={c} aria-pressed={item.category === c} className="cat-pill"
-                style={item.category === c ? { background: CATEGORIES[c].fg, color: '#fff', borderColor: CATEGORIES[c].fg } : { color: CATEGORIES[c].fg }}
-                onClick={() => set({ category: c })}>{CATEGORIES[c].label}</button>
+            {cats.list.map((c) => (
+              <button type="button" key={c.slug} aria-pressed={item.category === c.slug} className="cat-pill"
+                style={item.category === c.slug ? { background: c.fg, color: '#fff', borderColor: c.fg } : { color: c.fg }}
+                onClick={() => set({ category: c.slug })}>{c.label}</button>
             ))}
           </fieldset>
 

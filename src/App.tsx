@@ -3,17 +3,19 @@ import {
   type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core';
 import { addMonths, addWeeks, parseISO } from 'date-fns';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { CatsContext, makeCats, resolveCategories } from './categories';
+import { CategoryManager } from './components/CategoryManager';
 import { Calendar, ChipPreview, type CalMode } from './components/Calendar';
 import { DayAgenda } from './components/DayAgenda';
 import { Editor } from './components/Editor';
-import { CalendarIcon, ListIcon, Plus } from './components/Icons';
+import { CalendarIcon, ListIcon, Pencil, Plus } from './components/Icons';
 import { TodoList } from './components/TodoList';
 import { todayIso } from './dates';
 import { moveEvent } from './recurrence';
 import type { DayEntry } from './selectors';
 import { newId, useItems } from './store';
-import { CATEGORIES, type CategoryId, type Item } from './types';
+import { COLOR_KEYS, type CategoryId, type CategoryItem, type Item } from './types';
 
 type Tab = 'calendar' | 'todo';
 interface EditState { item: Item; isNew: boolean; occurrence: string | null }
@@ -21,12 +23,23 @@ interface EditState { item: Item; isNew: boolean; occurrence: string | null }
 interface Props { userId: string | null; email?: string; onSignOut?: () => void }
 
 export default function App({ userId, email, onSignOut }: Props) {
-  const { items, upsert, remove, status } = useItems(userId);
+  const { items: stored, upsert, remove, status } = useItems(userId);
+  const items = useMemo(() => stored.filter((s): s is Item => s.kind !== 'category'), [stored]);
+  const [fallbackIds] = useState(() => [newId(), newId(), newId()]);
+  const categories = useMemo(() => resolveCategories(stored, fallbackIds), [stored, fallbackIds]);
+  const cats = useMemo(() => makeCats(categories), [categories]);
+  const [managing, setManaging] = useState(false);
   const [tab, setTab] = useState<Tab>('calendar');
   const [mode, setMode] = useState<CalMode>('month');
   const [cursor, setCursor] = useState(() => new Date());
   const [selected, setSelected] = useState(todayIso);
-  const [visible, setVisible] = useState<Set<CategoryId>>(() => new Set(Object.keys(CATEGORIES) as CategoryId[]));
+  const [hidden, setHidden] = useState<Set<CategoryId>>(() => new Set());
+  const visible = useMemo(() => {
+    const v = new Set(categories.map((c) => c.slug).filter((s) => !hidden.has(s)));
+    // 목록에 없는 카테고리(다른 기기에서 막 지운 것 등)를 가진 항목도 숨기지 않는다
+    items.forEach((i) => { if (!categories.some((c) => c.slug === i.category)) v.add(i.category); });
+    return v;
+  }, [categories, hidden, items]);
   const [edit, setEdit] = useState<EditState | null>(null);
   const [dragging, setDragging] = useState<DayEntry | null>(null);
 
@@ -42,7 +55,7 @@ export default function App({ userId, email, onSignOut }: Props) {
   }, [items, upsert]);
 
   const create = (kind: 'event' | 'todo', day: string | null, title = '') => {
-    const base = { id: newId(), title, note: '', category: 'work' as CategoryId };
+    const base = { id: newId(), title, note: '', category: (categories.find((c) => !hidden.has(c.slug)) ?? categories[0]).slug };
     const item: Item = kind === 'event'
       ? { ...base, kind: 'event', date: day ?? todayIso(), allDay: false, start: '09:00', end: '10:00', repeat: 'none', exceptions: [] }
       : { ...base, kind: 'todo', due: day, done: false };
@@ -68,20 +81,36 @@ export default function App({ userId, email, onSignOut }: Props) {
   const goToday = () => { setCursor(new Date()); setSelected(todayIso()); };
   const selectDay = (day: string) => { setSelected(day); if (mode === 'week') setCursor(parseISO(day)); };
 
-  const toggleCat = (c: CategoryId) => setVisible((v) => {
-    const n = new Set(v);
+  const toggleCat = (c: CategoryId) => setHidden((h) => {
+    const n = new Set(h);
     if (n.has(c)) n.delete(c); else n.add(c);
     return n;
   });
 
+  const saveCategories = (list: CategoryItem[]) => upsert(...list.map((c, i) => ({ ...c, order: i })));
+  const addCategory = () => {
+    const id = newId();
+    const used = new Set(categories.map((c) => c.color));
+    const color = COLOR_KEYS.find((k) => !used.has(k)) ?? 'gray';
+    saveCategories([...categories, { id, kind: 'category', slug: id, label: '새 카테고리', color, order: categories.length }]);
+  };
+  const deleteCategory = (cat: CategoryItem, moveTo: string) => {
+    const rest = categories.filter((c) => c.id !== cat.id);
+    const moved = items.filter((i) => i.category === cat.slug).map((i) => ({ ...i, category: moveTo }) as Item);
+    upsert(...rest.map((c, i) => ({ ...c, order: i })), ...moved);
+    remove(cat.id);
+    setHidden((h) => { const n = new Set(h); n.delete(cat.slug); return n; });
+  };
+
   const filters = (
     <div className="filters" role="group" aria-label="카테고리 보기">
-      {(Object.keys(CATEGORIES) as CategoryId[]).map((c) => (
-        <label key={c} className="filter">
-          <input type="checkbox" checked={visible.has(c)} onChange={() => toggleCat(c)} style={{ accentColor: CATEGORIES[c].dot }} />
-          <span>{CATEGORIES[c].label}</span>
+      {cats.list.map((c) => (
+        <label key={c.slug} className="filter">
+          <input type="checkbox" checked={!hidden.has(c.slug)} onChange={() => toggleCat(c.slug)} style={{ accentColor: c.dot }} />
+          <span>{c.label}</span>
         </label>
       ))}
+      <button className="filter edit-cats" onClick={() => setManaging(true)} aria-label="카테고리 편집"><Pencil /><span>편집</span></button>
     </div>
   );
 
@@ -100,6 +129,7 @@ export default function App({ userId, email, onSignOut }: Props) {
   );
 
   return (
+    <CatsContext.Provider value={cats}>
     <div className={`app tab-${tab}`}>
       <aside className="sidebar">
         <div className="brand">하루판</div>
@@ -156,6 +186,18 @@ export default function App({ userId, email, onSignOut }: Props) {
           }}
         />
       )}
+
+      {managing && (
+        <CategoryManager
+          categories={categories}
+          items={items}
+          onSave={saveCategories}
+          onAdd={addCategory}
+          onDelete={deleteCategory}
+          onClose={() => setManaging(false)}
+        />
+      )}
     </div>
+    </CatsContext.Provider>
   );
 }

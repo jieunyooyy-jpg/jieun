@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyRemote, guestItemsToUpload, uuid } from './sync';
-import type { Item, TodoItem } from './types';
+import type { Stored, TodoItem } from './types';
 
 const t = (id: string, title = id): TodoItem => ({ id, kind: 'todo', title, note: '', category: 'work', due: null, done: false });
 
@@ -12,11 +12,11 @@ describe('guestItemsToUpload', () => {
 
 describe('applyRemote', () => {
   it('추가, 수정, 삭제', () => {
-    let items: Item[] = [t('a')];
+    let items: Stored[] = [t('a')];
     items = applyRemote(items, { eventType: 'INSERT', newRow: { id: 'b', data: t('b') } });
     expect(items.map((i) => i.id)).toEqual(['a', 'b']);
     items = applyRemote(items, { eventType: 'UPDATE', newRow: { id: 'a', data: t('a', '바뀜') } });
-    expect(items[0].title).toBe('바뀜');
+    expect((items[0] as TodoItem).title).toBe('바뀜');
     items = applyRemote(items, { eventType: 'DELETE', oldRow: { id: 'a' } });
     expect(items.map((i) => i.id)).toEqual(['b']);
   });

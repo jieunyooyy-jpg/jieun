@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import { applyRemote, guestItemsToUpload, toRow, uuid, type ItemRow } from './sync';
-import type { Item } from './types';
+import type { Stored } from './types';
 
 const GUEST_KEY = 'harupan.items.v1';
 const cacheKey = (userId: string | null) => (userId ? `harupan.cache.${userId}` : GUEST_KEY);
 
-function read(key: string): Item[] {
+function read(key: string): Stored[] {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as Item[]) : [];
+    return raw ? (JSON.parse(raw) as Stored[]) : [];
   } catch {
     return [];
   }
 }
-function write(key: string, items: Item[]) {
+function write(key: string, items: Stored[]) {
   try { localStorage.setItem(key, JSON.stringify(items)); } catch { /* 저장 공간 없음 */ }
 }
 
@@ -29,7 +29,7 @@ export type SyncStatus = 'local' | 'loading' | 'synced' | 'error';
  */
 export function useItems(userId: string | null) {
   const key = cacheKey(userId);
-  const [items, setItems] = useState<Item[]>(() => read(key));
+  const [items, setItems] = useState<Stored[]>(() => read(key));
   const [status, setStatus] = useState<SyncStatus>(userId && supabase ? 'loading' : 'local');
   const cloud = !!(userId && supabase);
   const keyRef = useRef(key);
@@ -84,7 +84,7 @@ export function useItems(userId: string | null) {
     return () => { cancelled = true; sb.removeChannel(channel); };
   }, [userId]);
 
-  const upsert = useCallback((...next: Item[]) => {
+  const upsert = useCallback((...next: Stored[]) => {
     setItems((prev) => {
       const map = new Map(prev.map((i) => [i.id, i]));
       next.forEach((i) => map.set(i.id, i));
