@@ -1,7 +1,8 @@
 import { parseISO } from 'date-fns';
 import { fmt, timeLabel } from '../dates';
 import { entriesForDay } from '../selectors';
-import { CATEGORIES, REPEAT_LABELS, type CategoryId, type Item } from '../types';
+import { useCats } from '../categories';
+import { REPEAT_LABELS, type CategoryId, type Item } from '../types';
 
 interface Props {
   items: Item[];
@@ -13,13 +14,14 @@ interface Props {
 
 /** 폰에서 월간 캘린더 아래: 선택한 날의 일정과 할 일 */
 export function DayAgenda({ items, visible, day, onOpen, onToggleTodo }: Props) {
+  const cats = useCats();
   const entries = entriesForDay(items, day, visible);
   return (
     <section className="agenda" aria-label="선택한 날">
       <h2>{fmt(parseISO(day), 'M월 d일 EEEE')}</h2>
       {entries.length === 0 && <p className="empty">일정이 없어요. + 버튼으로 추가해 보세요.</p>}
       {entries.map(({ item }) => {
-        const cat = CATEGORIES[item.category];
+        const cat = cats.get(item.category);
         if (item.kind === 'event') {
           return (
             <button key={item.id} className="agenda-event" style={{ background: cat.bg }} onClick={() => onOpen(item, day)}>

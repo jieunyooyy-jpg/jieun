@@ -2,7 +2,8 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { isSameMonth } from 'date-fns';
 import { fmt, iso, monthGrid, timeLabel, todayIso, weekGrid, WEEKDAYS } from '../dates';
 import { entriesForDay, type DayEntry } from '../selectors';
-import { CATEGORIES, type CategoryId, type Item } from '../types';
+import { useCats } from '../categories';
+import type { CategoryId, Item } from '../types';
 import { ChevronLeft, ChevronRight, RepeatIcon } from './Icons';
 
 export type CalMode = 'month' | 'week';
@@ -118,7 +119,7 @@ function DayCell(c: CellProps) {
 function Chip({ entry, wide, onOpen, onToggleTodo }: { entry: DayEntry; wide: boolean; onOpen: (i: Item, d: string) => void; onToggleTodo: (id: string) => void }) {
   const { item, day } = entry;
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `${item.id}|${day}`, data: entry });
-  const cat = CATEGORIES[item.category];
+  const cat = useCats().get(item.category);
   const done = item.kind === 'todo' && item.done;
   return (
     <div
@@ -151,6 +152,6 @@ function Chip({ entry, wide, onOpen, onToggleTodo }: { entry: DayEntry; wide: bo
 }
 
 export function ChipPreview({ entry }: { entry: DayEntry }) {
-  const cat = CATEGORIES[entry.item.category];
+  const cat = useCats().get(entry.item.category);
   return <div className="chip overlay" style={{ background: cat.bg, color: cat.fg }}><span className="chip-title">{entry.item.title}</span></div>;
 }

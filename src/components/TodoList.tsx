@@ -1,7 +1,8 @@
 import { parseISO } from 'date-fns';
 import { useState } from 'react';
 import { fmt, todayIso } from '../dates';
-import { CATEGORIES, type CategoryId, type Item, type TodoItem } from '../types';
+import { useCats } from '../categories';
+import type { CategoryId, Item, TodoItem } from '../types';
 import { Plus } from './Icons';
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 
 export function TodoList({ items, visible, onQuickAdd, onOpen, onToggle }: Props) {
   const [text, setText] = useState('');
+  const cats = useCats();
   const today = todayIso();
   const todos = items.filter((i): i is TodoItem => i.kind === 'todo' && visible.has(i.category));
   const byDue = (a: TodoItem, b: TodoItem) => (a.due ?? '').localeCompare(b.due ?? '') || a.title.localeCompare(b.title);
@@ -42,7 +44,7 @@ export function TodoList({ items, visible, onQuickAdd, onOpen, onToggle }: Props
         <div key={g.title} className="todo-group">
           <h2>{g.title} <span className="count">{g.items.length}</span></h2>
           {g.items.map((t) => {
-            const cat = CATEGORIES[t.category];
+            const cat = cats.get(t.category);
             const late = !t.done && t.due !== null && t.due < today;
             return (
               <div key={t.id} className="todo-row">
