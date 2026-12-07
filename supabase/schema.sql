@@ -12,6 +12,11 @@ create index if not exists items_user_id_idx on public.items (user_id);
 
 alter table public.items enable row level security;
 
+-- 새로 만든 Supabase 프로젝트는 테이블 권한을 자동으로 주지 않을 수 있어요.
+-- 로그인한 사용자만 쓸 수 있게 하고, 실제로 어느 행을 볼지는 아래 RLS 정책이 정합니다.
+grant select, insert, update, delete on public.items to authenticated;
+revoke all on public.items from anon;
+
 drop policy if exists "items_select_own" on public.items;
 drop policy if exists "items_insert_own" on public.items;
 drop policy if exists "items_update_own" on public.items;
